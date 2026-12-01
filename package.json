@@ -3,7 +3,7 @@
   "displayName": "MicroPython & CircuitPython Panel",
   "description": "Tlačítka a panel pro práci s deskami s MicroPythonem a CircuitPythonem (nahrání, REPL, soubory, připojené desky).",
   "publisher": "JanChaloupek",
-  "version": "0.4.0",
+  "version": "0.4.1",
 
   "repository": {
     "type": "git",

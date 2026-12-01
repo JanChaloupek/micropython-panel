@@ -117,15 +117,23 @@ function attachWebview(webview, { context, shared, label, visible, notice }) {
         }
 
         if (msg.ready) {
+            // „ready“ přijde pokaždé, když se obsah webview načte – i znovu: VS Code obsah
+            // skrytého postranního panelu zahodí a při dalším zobrazení ho vytvoří znovu.
+            // Proto se při KAŽDÉM ready pošle všechno (tlačítka, desky, katalog);
+            // posluchači se registrují jen jednou.
             logger.info(out, `${label} webview is ready → sending commands`);
             post({ commands, notice, os: process.platform });
             // Seznam desek a katalog začnou chodit až teď, kdy webview umí zprávy přijímat
             if (!deviceHandle) {
                 deviceHandle = devices.addView(post, visible);
+            } else {
+                post({ devices: devices.state });
             }
-            if (catalog && !removeCatalog) {
-                removeView = actions.addView(post);
-                removeCatalog = catalog.onChange(state => post({ catalog: state }));
+            if (catalog) {
+                if (!removeCatalog) {
+                    removeView = actions.addView(post);
+                    removeCatalog = catalog.onChange(state => post({ catalog: state }));
+                }
                 post({ catalog: catalog.state });
                 catalog.refresh();
             }

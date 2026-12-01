@@ -179,7 +179,7 @@ Seznam „Další příkazy“, nápovědu ⓘ i kontextová menu panel staví z
 ### Ruční instalace ze souboru VSIX
 
 ```powershell
-code --install-extension micropython-panel-0.4.0.vsix
+code --install-extension micropython-panel-0.4.1.vsix
 ```
 
 ### Z Command Palette
@@ -234,6 +234,10 @@ micropython-panel/
 ---
 
 ## 📋 Changelog
+
+### 0.4.1 (2026-12-01)
+
+- 🐞 Oprava: po skrytí a novém zobrazení postranního panelu (VS Code jeho obsah zahodí a načte znovu) panel neukazoval Další příkazy, nápovědu ⓘ ani nová menu – katalog příkazů se posílal jen poprvé. Nově se při každém načtení webview pošlou tlačítka, desky i katalog. Projevovalo se hlavně po první instalaci (setup.bat), po restartu VS Code to fungovalo.
 
 ### 0.4.0 (2026-12-01)
 
