@@ -82,4 +82,9 @@ function registerDynamicCommands(context, commands, out) {
     logger.info(out, "Dynamic commands registered.");
 }
 
-module.exports = { registerDynamicCommands };
+/** Pošle text příkazu do terminálu "MicroPython" (příkazy z katalogu, akce desky). */
+function sendToTerminal(text) {
+    ensureTerminal().sendText(text);
+}
+
+module.exports = { registerDynamicCommands, sendToTerminal };

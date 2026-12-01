@@ -5,9 +5,12 @@ const { getSetting, findDeskaProject } = require('./settings');
 const { registerDynamicCommands } = require('./commands');
 const { createStatusButtons, openPanel, MicroPythonSidebarProvider } = require('./ui');
 const { DeviceMonitor } = require('./devices');
+const { Catalog } = require('./catalog');
+const { Actions } = require('./actions');
 
 let restoredPanel = null; // sem si serializer uloží panel
 let deviceMonitor = null;
+let shared = null;        // { commands, devices, catalog, actions, out } - společné pro všechny pohledy
 
 /** Text v panelu, když otevřená složka není projekt pro desku. */
 const NOT_BOARD_NOTICE =
@@ -72,9 +75,10 @@ async function activate(context) {
         // Panel se přesto může otevřít (např. z minulé relace). Bez zaregistrovaného
         // poskytovatele by VS Code donekonečna ukazoval načítání - proto vysvětlení.
         const idle = new DeviceMonitor("", 0, undefined, out);
+        const idleShared = { commands: [], devices: idle, catalog: null, actions: null, out };
         context.subscriptions.push(
             vscode.window.registerWebviewViewProvider("micropython.sidebarPanel",
-                new MicroPythonSidebarProvider(context, [], idle, out, NOT_BOARD_NOTICE))
+                new MicroPythonSidebarProvider(context, idleShared, NOT_BOARD_NOTICE))
         );
         return;
     }
@@ -93,6 +97,10 @@ async function activate(context) {
     logger.info(out, deviceMonitor.enabled
         ? `Device list enabled: ${deviceMonitor.command}`
         : "Device list disabled (micropython.devicesCommand is empty).");
+    const catalog = new Catalog(getSetting("catalogCommand", out), projectDir, out);
+    const actions = new Actions({ catalog, devices: deviceMonitor, out, projectDir });
+    shared = { commands, devices: deviceMonitor, catalog, actions, out };
+    registerCatalogCommands(context, actions);
 
     // 4) Serializer — jen uloží panel, obnovu udělá waitForSerializerAndRestore
     vscode.window.registerWebviewPanelSerializer("micropythonPanel", {
@@ -112,10 +120,10 @@ async function activate(context) {
 
     // 7) Obnova panelu z minulé relace — bezpečně, bez závodních podmínek
     //    (micropython.autoOpenPanel = false → panel z minulé relace se zavře)
-    waitForSerializerAndRestore(context, commands, out, getSetting("autoOpenPanel", out) !== false);
+    waitForSerializerAndRestore(context, out, getSetting("autoOpenPanel", out) !== false);
 
     // 8) Panel v postranní liště (Activity Bar)
-    const sidebarProvider = new MicroPythonSidebarProvider(context, commands, deviceMonitor, out);
+    const sidebarProvider = new MicroPythonSidebarProvider(context, shared);
     context.subscriptions.push(
         vscode.window.registerWebviewViewProvider("micropython.sidebarPanel", sidebarProvider)
     );
@@ -123,7 +131,7 @@ async function activate(context) {
     // 9a) Otevření panelu jako záložky v editoru
     context.subscriptions.push(
         vscode.commands.registerCommand("micropython.openPanel", () => {
-            openPanel(context, commands, deviceMonitor, out);
+            openPanel(context, shared);
         })
     );
 
@@ -190,7 +198,7 @@ async function activate(context) {
  *  - prázdným oknům
  *  - závodním podmínkám mezi activate() a serializerem
  */
-async function waitForSerializerAndRestore(context, commands, out, autoOpen) {
+async function waitForSerializerAndRestore(context, out, autoOpen) {
     // čekáme max 2 sekundy, kontrolujeme každých 50 ms
     for (let i = 0; i < 40; i++) {
         if (restoredPanel) {
@@ -200,13 +208,35 @@ async function waitForSerializerAndRestore(context, commands, out, autoOpen) {
                 return;
             }
             logger.info(out, "Restoring panel after serializer");
-            openPanel(context, commands, deviceMonitor, out, restoredPanel);
+            openPanel(context, shared, restoredPanel);
             return;
         }
         await new Promise(r => setTimeout(r, 50));
     }
 
     logger.info(out, "No panel to restore");
+}
+
+/**
+ * Příkazy pro nativní kontextová menu panelu (pravé tlačítko myši) a paletu příkazů.
+ *
+ * Kontextové menu (`webview/context` v package.json) předá příkazu data z atributu
+ * `data-vscode-context` prvku, na který uživatel klikl:
+ *  - příkaz: { webviewSection: "mpCommand", mpTool: "cpy", mpCmd: "upload", ... }
+ *  - deska:  { webviewSection: "mpDevice", mpTool, mpPort, mpDrive, mpTarget, ... }
+ */
+function registerCatalogCommands(context, actions) {
+    const reg = (id, fn) => context.subscriptions.push(vscode.commands.registerCommand(id, fn));
+    reg("micropython.ctx.run", c => c && actions.run(c.mpTool, c.mpCmd, false));
+    reg("micropython.ctx.runWith", c => c && actions.run(c.mpTool, c.mpCmd, true));
+    reg("micropython.ctx.help", c => c && actions.help(c.mpTool, c.mpCmd));
+    reg("micropython.ctx.doc", c => c && actions.doc(c.mpTool, c.mpCmd));
+    reg("micropython.ctx.copy", c => c && actions.copy(c.mpTool, c.mpCmd));
+    for (const action of ["select", "identify", "name", "check", "open"]) {
+        reg(`micropython.dev.${action}`, c => c && actions.device(action, c));
+    }
+    reg("micropython.allCommands", () => actions.pickAny());
+    reg("micropython.commandDocs", () => actions.docIndex());
 }
 
 function deactivate() {

@@ -1,9 +1,7 @@
 const vscode = require('vscode');
 const path = require('path');
 const fs = require('fs');
-const cp = require('child_process');
 const { logger } = require('./logging');
-const { findDeskaProject } = require('./settings');
 
 /**
  * Vytvoří tlačítka ve status baru pro příkazy definované
@@ -74,24 +72,25 @@ function createStatusButtons(context, commands, out) {
  * Společné pro oba druhy pohledů:
  *  - načte HTML z `media/panel.html` a vloží do něj cesty k CSS/JS
  *    a bezpečnostní politiku (CSP), která povolí jen soubory rozšíření
- *  - přijímá zprávy z webview: { log }, { ready }, { command }, { refreshDevices }
- *  - posílá do webview: { commands } a { devices }
+ *  - přijímá zprávy z webview: { log }, { ready }, { command }, { refreshDevices },
+ *    { selectDevice }, { runCatalog }, { openDoc }, { openDocIndex }
+ *  - posílá do webview: { commands }, { devices }, { catalog }, { showHelp }
  *
  * Seznam desek dodává DeviceMonitor (devices.js). Ten příkaz pro zjištění
- * desek spouští jen tehdy, když je některý pohled vidět.
+ * desek spouští jen tehdy, když je některý pohled vidět. Katalog příkazů
+ * (catalog.js) se načte znovu, když se pohled ukáže a nástroj se změnil.
  *
  * @param {vscode.Webview} webview - webview, které se má naplnit
  * @param {object} opts
  * @param {vscode.ExtensionContext} opts.context
- * @param {Array<Object>} opts.commands - příkazy (tlačítka)
- * @param {import('./devices').DeviceMonitor} opts.devices - hlídač připojených desek
- * @param {vscode.OutputChannel} opts.out
+ * @param {object} opts.shared - { commands, devices, catalog, actions, out }
  * @param {string} opts.label - jméno pohledu pro log ("Sidebar" / "Panel")
  * @param {boolean} opts.visible - je pohled právě vidět?
  * @param {string} [opts.notice] - text místo tlačítek (např. „není projekt pro desku“)
  * @returns {{ setVisible(v: boolean): void, dispose(): void }}
  */
-function attachWebview(webview, { context, commands, devices, out, label, visible, notice }) {
+function attachWebview(webview, { context, shared, label, visible, notice }) {
+    const { commands, devices, catalog, actions, out } = shared;
     const media = vscode.Uri.joinPath(context.extensionUri, 'media');
     webview.options = {
         enableScripts: true,
@@ -107,6 +106,8 @@ function attachWebview(webview, { context, commands, devices, out, label, visibl
     webview.html = html;
 
     let deviceHandle = null;
+    let removeView = null;
+    let removeCatalog = null;
     const post = (msg) => webview.postMessage(msg);
 
     const listener = webview.onDidReceiveMessage(msg => {
@@ -118,9 +119,15 @@ function attachWebview(webview, { context, commands, devices, out, label, visibl
         if (msg.ready) {
             logger.info(out, `${label} webview is ready → sending commands`);
             post({ commands, notice, os: process.platform });
-            // Seznam desek začne chodit až teď, kdy webview umí zprávy přijímat
+            // Seznam desek a katalog začnou chodit až teď, kdy webview umí zprávy přijímat
             if (!deviceHandle) {
                 deviceHandle = devices.addView(post, visible);
+            }
+            if (catalog && !removeCatalog) {
+                removeView = actions.addView(post);
+                removeCatalog = catalog.onChange(state => post({ catalog: state }));
+                post({ catalog: catalog.state });
+                catalog.refresh();
             }
             return;
         }
@@ -130,23 +137,27 @@ function attachWebview(webview, { context, commands, devices, out, label, visibl
             return;
         }
 
+        if (!actions) return;           // složka není projekt pro desku - jen vysvětlení
+
         if (msg.selectDevice) {
             const { platform, target } = msg.selectDevice;
-            const tool = platform === "circuitpython" ? "cpy" : "mpy";
-            const projectDir = findDeskaProject() || vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-            const python = process.platform === "win32" ? "python" : "python3";
-            const targetArg = target && target !== "auto" ? `"${target}"` : "auto";
-            const cmd = `${python} .vscode/deska.py ${tool} select ${targetArg}`;
-            logger.info(out, `${label} selecting device: ${cmd}`);
-            cp.exec(cmd, { cwd: projectDir }, (err, stdout, stderr) => {
-                if (err) {
-                    logger.warn(out, `Select device failed: ${stderr || err.message}`);
-                } else {
-                    const res = (stdout || "").trim().split(/\r?\n/).slice(-1)[0];
-                    logger.info(out, `Select result: ${res || targetArg}`);
-                }
-                devices.refresh();
-            });
+            actions.select(platform === "circuitpython" ? "cpy" : "mpy", target);
+            return;
+        }
+
+        if (msg.runCatalog) {
+            const { tool, name, withParams } = msg.runCatalog;
+            actions.run(tool, name, !!withParams);
+            return;
+        }
+
+        if (msg.openDoc) {
+            actions.doc(msg.openDoc.tool, msg.openDoc.name);
+            return;
+        }
+
+        if (msg.openDocIndex) {
+            actions.docIndex();
             return;
         }
 
@@ -163,10 +174,13 @@ function attachWebview(webview, { context, commands, devices, out, label, visibl
         setVisible(v) {
             visible = v;
             if (deviceHandle) deviceHandle.setVisible(v);
+            if (v && catalog) catalog.refresh();     // nový deska.py → nový katalog
         },
         dispose() {
             listener.dispose();
             if (deviceHandle) deviceHandle.dispose();
+            if (removeView) removeView();
+            if (removeCatalog) removeCatalog();
         }
     };
 }
@@ -178,12 +192,11 @@ function attachWebview(webview, { context, commands, devices, out, label, visibl
  * Obsah je stejný jako v postranní liště.
  *
  * @param {vscode.ExtensionContext} context
- * @param {Array<Object>} commands
- * @param {import('./devices').DeviceMonitor} devices
- * @param {vscode.OutputChannel} out
+ * @param {object} shared - { commands, devices, catalog, actions, out }
  * @param {vscode.WebviewPanel|null} existingPanel - panel předaný serializerem
  */
-function openPanel(context, commands, devices, out, existingPanel = null) {
+function openPanel(context, shared, existingPanel = null) {
+    const { out } = shared;
     // Pokud serializer předal panel → použijeme ho, jinak vytvoříme nový
     const panel = existingPanel ?? vscode.window.createWebviewPanel(
         "micropythonPanel",
@@ -198,7 +211,7 @@ function openPanel(context, commands, devices, out, existingPanel = null) {
     }
 
     const handle = attachWebview(panel.webview, {
-        context, commands, devices, out, label: "Panel", visible: panel.visible
+        context, shared, label: "Panel", visible: panel.visible
     });
 
     panel.onDidChangeViewState(e => handle.setVisible(e.webviewPanel.visible));
@@ -222,16 +235,12 @@ function openPanel(context, commands, devices, out, existingPanel = null) {
 class MicroPythonSidebarProvider {
     /**
      * @param {vscode.ExtensionContext} context - kontext rozšíření
-     * @param {Array<Object>} commands - seznam příkazů z nastavení
-     * @param {import('./devices').DeviceMonitor} devices - hlídač připojených desek
-     * @param {vscode.OutputChannel} out - výstupní log kanál
+     * @param {object} shared - { commands, devices, catalog, actions, out }
      * @param {string} [notice] - text místo tlačítek (např. složka není projekt pro desku)
      */
-    constructor(context, commands, devices, out, notice) {
+    constructor(context, shared, notice) {
         this._context = context;
-        this._commands = commands;
-        this._devices = devices;
-        this._out = out;
+        this._shared = shared;
         this._notice = notice;
     }
 
@@ -243,9 +252,7 @@ class MicroPythonSidebarProvider {
     resolveWebviewView(webviewView) {
         const handle = attachWebview(webviewView.webview, {
             context: this._context,
-            commands: this._commands,
-            devices: this._devices,
-            out: this._out,
+            shared: this._shared,
             label: "Sidebar",
             visible: webviewView.visible,
             notice: this._notice
@@ -254,7 +261,7 @@ class MicroPythonSidebarProvider {
         webviewView.onDidChangeVisibility(() => handle.setVisible(webviewView.visible));
         webviewView.onDidDispose(() => handle.dispose());
 
-        logger.info(this._out, "Sidebar panel resolved.");
+        logger.info(this._shared.out, "Sidebar panel resolved.");
     }
 }
 

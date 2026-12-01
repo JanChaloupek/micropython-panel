@@ -224,9 +224,208 @@ body {
 }
 
 /* Nevratná akce (pole confirm): odsazená od běžných tlačítek */
-.command.danger {
+.cmd-row.danger {
     margin-top: 6px;
+}
+.cmd-row.danger .command {
     font-weight: 500;
+}
+
+/* Řádek tlačítka: tlačítko + ⓘ */
+.cmd-row {
+    display: flex;
+    align-items: stretch;
+    gap: 4px;
+}
+.cmd-row .command {
+    flex: 1;
+    min-width: 0;
+}
+.info-button {
+    opacity: 0.6;
+    font-size: 13px;
+}
+.info-button:hover {
+    opacity: 1;
+}
+
+/* ---------- Další příkazy ---------- */
+
+.more {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 4px;
+}
+
+.more-head,
+.link-button {
+    background: transparent;
+    border: none;
+    color: var(--vscode-textLink-foreground, #3794ff);
+    cursor: pointer;
+    text-align: left;
+    padding: 2px 0;
+    font-size: 12px;
+    font-family: inherit;
+}
+.more-head:hover,
+.link-button:hover {
+    text-decoration: underline;
+}
+
+.more-search {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 3px 6px;
+    font-family: inherit;
+    font-size: 12px;
+    color: var(--vscode-input-foreground, inherit);
+    background: var(--vscode-input-background, rgba(128, 128, 128, 0.1));
+    border: 1px solid var(--vscode-input-border, rgba(128, 128, 128, 0.3));
+    border-radius: 3px;
+}
+
+.more-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.more-group-title {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    opacity: 0.6;
+    margin: 2px 0;
+}
+
+.more-item {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: baseline;
+    gap: 6px;
+    padding: 3px 4px;
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 12px;
+}
+.more-item:hover,
+.more-item:focus {
+    background-color: var(--vscode-list-hoverBackground, rgba(128, 128, 128, 0.15));
+    outline: none;
+}
+.more-item.danger .more-cmd {
+    color: var(--vscode-errorForeground, #f48771);
+}
+
+.more-cmd {
+    font-family: var(--vscode-editor-font-family, monospace);
+    font-weight: 600;
+}
+.more-args {
+    font-family: var(--vscode-editor-font-family, monospace);
+    opacity: 0.55;
+}
+.more-short {
+    opacity: 0.8;
+    overflow-wrap: anywhere;
+}
+
+/* ---------- Nápověda u příkazu ---------- */
+
+.help-card {
+    border: 1px solid rgba(128, 128, 128, 0.3);
+    border-left: 3px solid var(--vscode-textLink-foreground, #3794ff);
+    border-radius: 4px;
+    padding: 6px 8px;
+    font-size: 12px;
+    line-height: 1.45;
+    background-color: var(--vscode-editorWidget-background, rgba(128, 128, 128, 0.08));
+}
+.help-card.danger {
+    border-left-color: var(--vscode-errorForeground, #f48771);
+}
+.help-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 700;
+}
+.help-short {
+    font-weight: 600;
+    margin: 2px 0 4px;
+}
+.help-danger {
+    color: var(--vscode-errorForeground, #f48771);
+    font-weight: 600;
+    margin: 4px 0;
+}
+.help-text {
+    margin: 4px 0;
+}
+.help-list {
+    margin: 4px 0;
+    padding-left: 18px;
+}
+.help-sub {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    opacity: 0.7;
+    margin-top: 6px;
+}
+.help-options {
+    margin: 2px 0;
+}
+.help-options dt {
+    font-family: var(--vscode-editor-font-family, monospace);
+    font-weight: 600;
+}
+.help-options dd {
+    margin: 0 0 3px 12px;
+}
+.help-example code {
+    font-family: var(--vscode-editor-font-family, monospace);
+}
+.help-card code {
+    font-family: var(--vscode-editor-font-family, monospace);
+    background-color: var(--vscode-textCodeBlock-background, rgba(128, 128, 128, 0.15));
+    padding: 0 3px;
+    border-radius: 3px;
+}
+.badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 4px 0;
+}
+.badge {
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 8px;
+    background-color: rgba(128, 128, 128, 0.2);
+}
+.help-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+}
+.small-button {
+    font-family: inherit;
+    font-size: 12px;
+    padding: 3px 8px;
+    border-radius: 3px;
+    cursor: pointer;
+    color: var(--vscode-button-secondaryForeground, inherit);
+    background: var(--vscode-button-secondaryBackground, rgba(128, 128, 128, 0.2));
+    border: 1px solid rgba(128, 128, 128, 0.3);
+}
+.small-button:hover {
+    background: var(--vscode-button-secondaryHoverBackground, rgba(128, 128, 128, 0.3));
 }
 
 .command:active {

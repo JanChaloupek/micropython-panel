@@ -11,7 +11,11 @@ Určeno pro studenty a lektory kurzu **Základy stavby a programování robotů*
 | Funkce | Popis |
 |--------|-------|
 | 🧱 **Bloky MicroPython a CircuitPython** | Postranní panel má blok pro každou platformu: připojená deska (port, disk, jméno, firmware) a pár základních tlačítek. Blok bez připojené desky se ztlumí. |
-| ⚡ **Rychlý přístup, ne kopie CLI** | V panelu jsou jen základní akce (nahrát, spustit / restartovat, konzole). Další příkazy jsou v terminálu (`mpy help`, `cpy help`) – panel na ně dole odkazuje. |
+| ⚡ **Základní tlačítka** | Nahoře základní akce (nahrát, spustit / restartovat, konzole, smazat). |
+| 📚 **Další příkazy** | Pod tlačítky rozbalovací seznam **všech** ostatních příkazů nástroje podle skupin, s hledáním. Klik = spustit; příkaz s povinným parametrem (soubor, firmware) se zeptá. |
+| ⓘ **Nápověda u příkazu** | Popis, volby a příklady přímo v panelu; **Podrobný návod** otevře `docs/prikazy/<prikaz>.md`. Texty dodává nástroj projektu (`deska.py commands --json`), takže vždy odpovídají jeho verzi. |
+| 🖱️ **Pravé tlačítko myši** | Nativní menu VS Code. Na příkazu: Spustit · Spustit s volbami… · Nápověda · Podrobný návod · Kopírovat příkaz. Na desce: Vybrat · Která to je? (zablikat) · Pojmenovat… · Diagnostika · Otevřít disk. |
+| ⚠️ **Nebezpečné příkazy** | Smazání desky i změna firmwaru se před spuštěním potvrzují v dialogu; firmware s důraznějším varováním. |
 | 📊 **Stavový řádek** | Nejpoužívanější tlačítka s ikonami VS Code ve spodní liště (ostatní jen v panelu) |
 | 📋 **Rychlé menu** | `Ctrl+Shift+P` → „MicroPython & CircuitPython: Commands“ — výběr akce rozdělený podle platforem |
 | 🔄 **Obnova panelu** | Panel otevřený v editoru se po restartu VS Code znovu otevře |
@@ -117,6 +121,7 @@ Příklad nevratné akce s potvrzením (příkaz má `--yes`, protože se zeptal
 | `micropython.autoOpenPanel` | boolean | `true` | Po restartu znovu otevřít panel v editoru |
 | `micropython.devicesCommand` | string | `""` | Příkaz, který vypíše připojené desky jako JSON. Prázdný = v projektu s `.vscode/deska.py` se použije `deska.py devices --json`, jinak bloky desky neukazují |
 | `micropython.devicesRefreshSeconds` | number | `5` | Jak často obnovovat seznam desek, když je panel vidět (0 = jen ručně tlačítkem ↻) |
+| `micropython.catalogCommand` | string | `""` | Příkaz, který vypíše katalog příkazů s nápovědou jako JSON. Prázdný = v projektu s `.vscode/deska.py` se použije `deska.py commands --json`; bez katalogu panel ukáže jen základní tlačítka |
 
 Nastavení se načítá při startu. Po jeho změně rozšíření nabídne **Přenačíst okno**.
 
@@ -139,6 +144,28 @@ Rozšíření samo desky nehledá – spouští `micropython.devicesCommand` a �
 - Příkaz se spouští **jen když je panel vidět** a nikdy dvakrát najednou.
 - Příkaz **nesmí otevírat sériové porty** (jinak by kolidoval s REPL nebo Serial Monitorem). `deska.py devices --json` je neotevírá.
 
+### Katalog příkazů
+
+Seznam „Další příkazy“, nápovědu ⓘ i kontextová menu panel staví z katalogu, který vypíše `micropython.catalogCommand` (`deska.py commands --json`). Načte ho při otevření panelu a znovu, když se změní `.vscode/deska.py`.
+
+```json
+{ "version": 1,
+  "groups": [{ "id": "soubory", "title": "Soubory na desce" }],
+  "commands": [
+    { "tool": "cpy", "name": "flash", "aliases": [], "group": "firmware", "args": "<soubor.uf2>",
+      "short": "nahraje do desky firmware (.uf2)", "text": "Markdown…", "note": null,
+      "options": [], "examples": [{ "command": "cpy flash x.uf2", "text": "" }],
+      "param": { "label": "soubor .uf2", "required": true, "files": "**/*.uf2" },
+      "port": true, "writes": false, "stops": true,
+      "danger": "firmware", "confirm": "Nahrát do desky NOVÝ FIRMWARE? …", "yes": true,
+      "basic": null, "doc": "docs/prikazy/flash.md" } ] }
+```
+
+- `param` – na co se panel zeptá před spuštěním: `files` (výběr souboru z projektu; s `browse: true` navíc **Vybrat soubor…** – okno pro soubor odkudkoli, začne ve Stažených souborech), `choices` (seznam, `"devices"` = připojené desky) nebo text. Povinný parametr se ptá vždy, nepovinný jen ve **Spustit s volbami…**
+- `danger` – `data` (smaže data) nebo `firmware`; panel se zeptá v modálním dialogu (`confirm`) a když `yes`, přidá `--yes`, aby se znovu neptal terminál.
+- `basic` – id tlačítka z `micropython.commands`, které tento příkaz spouští (u něj je ⓘ, v „Dalších příkazech“ se neopakuje).
+- Starší nástroj bez katalogu: panel funguje jako dřív (jen základní tlačítka a odkaz na `help` v terminálu).
+
 ---
 
 ## 🛠️ Instalace
@@ -152,7 +179,7 @@ Rozšíření samo desky nehledá – spouští `micropython.devicesCommand` a �
 ### Ruční instalace ze souboru VSIX
 
 ```powershell
-code --install-extension micropython-panel-0.3.0.vsix
+code --install-extension micropython-panel-0.4.0.vsix
 ```
 
 ### Z Command Palette
@@ -190,6 +217,8 @@ micropython-panel/
 │   ├── extension.js           # Vstupní bod — aktivace, detekce projektu, příkazy
 │   ├── commands.js            # Registrace dynamických příkazů, terminál
 │   ├── devices.js             # Seznam připojených desek (spouští devicesCommand)
+│   ├── catalog.js             # Katalog příkazů (catalogCommand), dotazy na parametry, potvrzení
+│   ├── actions.js             # Akce panelu a kontextových menu (spustit, nápověda, návod, deska)
 │   ├── settings.js            # Načítání nastavení se sanitizací JSON, výchozí tlačítka
 │   ├── ui.js                  # Stavový řádek, panel v editoru, postranní panel
 │   └── logging.js             # Formátované logování do Output kanálu
@@ -205,6 +234,20 @@ micropython-panel/
 ---
 
 ## 📋 Changelog
+
+### 0.4.0 (2026-12-01)
+
+- 📚 **Další příkazy**: rozbalovací seznam všech příkazů nástroje podle skupin, s hledáním (bez diakritiky).
+- ⓘ **Nápověda u každého příkazu** přímo v panelu (popis, volby, příklady) a **Podrobný návod** v náhledu Markdownu (`docs/prikazy/<prikaz>.md`).
+- 🖱️ **Nativní kontextová menu VS Code** (pravé tlačítko): u příkazu Spustit / s volbami / Nápověda / Návod / Kopírovat, u desky Vybrat / Která to je? / Pojmenovat… / Diagnostika / Otevřít disk.
+- ❓ Dotazy před spuštěním: výběr souboru z projektu, výběr desky, text; volby vícenásobným výběrem.
+- ⚠️ Smazání dat i změna firmwaru se potvrzují v modálním dialogu, firmware důraznějším varováním.
+- Paleta příkazů: „Všechny příkazy…“ a „Návody k příkazům“.
+- Katalog dodává nástroj projektu (`micropython.catalogCommand`, výchozí `deska.py commands --json`); se starším nástrojem panel funguje jako 0.3.
+
+### 0.3.1 (2026-11-26)
+
+- Seznam desek s výběrem aktivní desky kliknutím (● / ○), bloky podle platformy.
 
 ### 0.3.0 (2026-11-26)
 

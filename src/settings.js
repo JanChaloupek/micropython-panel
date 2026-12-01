@@ -212,9 +212,13 @@ function getSetting(settingName, out) {
         logger.info(out, "No devicesCommand configured → using deska.py devices --json");
         return `${pythonCommand()} .vscode/deska.py devices --json`;
     }
+    if (settingName === "catalogCommand" && deskaProject) {
+        logger.info(out, "No catalogCommand configured → using deska.py commands --json");
+        return `${pythonCommand()} .vscode/deska.py commands --json`;
+    }
 
     logger.warn(out, `No non-empty value found for '${settingName}'`);
     return undefined;
 }
 
-module.exports = { getSetting, findDeskaProject };
+module.exports = { getSetting, findDeskaProject, pythonCommand };

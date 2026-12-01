@@ -3,7 +3,7 @@
   "displayName": "MicroPython & CircuitPython Panel",
   "description": "Tlačítka a panel pro práci s deskami s MicroPythonem a CircuitPythonem (nahrání, REPL, soubory, připojené desky).",
   "publisher": "JanChaloupek",
-  "version": "0.3.1",
+  "version": "0.4.0",
 
   "repository": {
     "type": "git",
@@ -36,7 +36,25 @@
       {
         "command": "micropython.refreshDevices",
         "title": "MicroPython & CircuitPython: Refresh Devices"
-      }
+      },
+      {
+        "command": "micropython.allCommands",
+        "title": "MicroPython & CircuitPython: Všechny příkazy…"
+      },
+      {
+        "command": "micropython.commandDocs",
+        "title": "MicroPython & CircuitPython: Návody k příkazům"
+      },
+      { "command": "micropython.ctx.run", "title": "Spustit" },
+      { "command": "micropython.ctx.runWith", "title": "Spustit s volbami…" },
+      { "command": "micropython.ctx.help", "title": "Nápověda" },
+      { "command": "micropython.ctx.doc", "title": "Podrobný návod" },
+      { "command": "micropython.ctx.copy", "title": "Kopírovat příkaz" },
+      { "command": "micropython.dev.select", "title": "Vybrat tuto desku" },
+      { "command": "micropython.dev.identify", "title": "Která to je? (zablikat)" },
+      { "command": "micropython.dev.name", "title": "Pojmenovat…" },
+      { "command": "micropython.dev.check", "title": "Diagnostika" },
+      { "command": "micropython.dev.open", "title": "Otevřít disk CIRCUITPY" }
     ],
 
     "viewsContainers": {
@@ -64,7 +82,31 @@
       "commandPalette": [
         { "command": "micropython.openPanel", "when": "micropython.boardProject" },
         { "command": "micropython.showCommands", "when": "micropython.boardProject" },
-        { "command": "micropython.refreshDevices", "when": "micropython.boardProject" }
+        { "command": "micropython.refreshDevices", "when": "micropython.boardProject" },
+        { "command": "micropython.allCommands", "when": "micropython.boardProject" },
+        { "command": "micropython.commandDocs", "when": "micropython.boardProject" },
+        { "command": "micropython.ctx.run", "when": "false" },
+        { "command": "micropython.ctx.runWith", "when": "false" },
+        { "command": "micropython.ctx.help", "when": "false" },
+        { "command": "micropython.ctx.doc", "when": "false" },
+        { "command": "micropython.ctx.copy", "when": "false" },
+        { "command": "micropython.dev.select", "when": "false" },
+        { "command": "micropython.dev.identify", "when": "false" },
+        { "command": "micropython.dev.name", "when": "false" },
+        { "command": "micropython.dev.check", "when": "false" },
+        { "command": "micropython.dev.open", "when": "false" }
+      ],
+      "webview/context": [
+        { "command": "micropython.ctx.run", "when": "webviewSection == 'mpCommand'", "group": "1_run@1" },
+        { "command": "micropython.ctx.runWith", "when": "webviewSection == 'mpCommand' && mpHasParams", "group": "1_run@2" },
+        { "command": "micropython.ctx.help", "when": "webviewSection == 'mpCommand' && mpInCatalog", "group": "2_help@1" },
+        { "command": "micropython.ctx.doc", "when": "webviewSection == 'mpCommand' && mpInCatalog", "group": "2_help@2" },
+        { "command": "micropython.ctx.copy", "when": "webviewSection == 'mpCommand'", "group": "3_copy@1" },
+        { "command": "micropython.dev.select", "when": "webviewSection == 'mpDevice'", "group": "1_select@1" },
+        { "command": "micropython.dev.identify", "when": "webviewSection == 'mpDevice'", "group": "2_board@1" },
+        { "command": "micropython.dev.name", "when": "webviewSection == 'mpDevice'", "group": "2_board@2" },
+        { "command": "micropython.dev.check", "when": "webviewSection == 'mpDevice'", "group": "2_board@3" },
+        { "command": "micropython.dev.open", "when": "webviewSection == 'mpDevice' && mpHasDrive", "group": "3_drive@1" }
       ]
     },
 
@@ -141,6 +183,12 @@
           "type": "string",
           "default": "",
           "description": "Příkaz, který vypíše připojené desky jako JSON (např. python .vscode/deska.py devices --json). Prázdný = v projektu s .vscode/deska.py se použije ten, jinak se seznam desek nezobrazí."
+        },
+
+        "micropython.catalogCommand": {
+          "type": "string",
+          "default": "",
+          "description": "Příkaz, který vypíše katalog všech příkazů s nápovědou jako JSON (např. python .vscode/deska.py commands --json). Prázdný = v projektu s .vscode/deska.py se použije ten; bez katalogu panel ukáže jen základní tlačítka."
         },
 
         "micropython.devicesRefreshSeconds": {
